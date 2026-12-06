@@ -1,0 +1,32 @@
+{
+  "name": "purescript-tiptap",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "spago build && bun --preload ./test/dom.js -e \"import('./output/Test.Main/index.js').then(m => m.main())\""
+  },
+  "peerDependencies": {
+    "@tiptap/core": ">=3",
+    "@tiptap/extension-code": ">=3",
+    "@tiptap/extension-link": ">=3",
+    "@tiptap/extension-list": ">=3",
+    "@floating-ui/dom": ">=1",
+    "@tiptap/pm": ">=3",
+    "@tiptap/react": ">=3",
+    "@tiptap/starter-kit": ">=3",
+    "react": ">=18",
+    "react-dom": ">=18"
+  },
+  "devDependencies": {
+    "@happy-dom/global-registrator": "^21.0.4",
+    "@tiptap/core": "^3.35.1",
+    "@tiptap/extension-code": "^3.35.1",
+    "@tiptap/extension-link": "^3.35.1",
+    "@tiptap/extension-list": "^3.35.1",
+    "@tiptap/pm": "^3.35.1",
+    "@tiptap/react": "^3.35.1",
+    "@tiptap/starter-kit": "^3.35.1",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  }
+}

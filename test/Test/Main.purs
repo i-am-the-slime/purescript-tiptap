@@ -1,0 +1,84 @@
+module Test.Main where
+
+import Prelude
+
+import Data.Tuple.Nested ((/\))
+import Effect (Effect)
+import Effect.Class (liftEffect)
+import Foreign (unsafeToForeign)
+import Test.Spec (Spec, describe, it)
+import Test.Spec.Assertions (shouldEqual)
+import Test.Spec.Reporter (consoleReporter)
+import Test.Spec.Runner.Node (runSpecAndExitProcess)
+import Tiptap (AttributeName(..), ClassName(..), Content(..), TagName(..), TypeName(..), createEditor, getJSON, replaceContentKeepingSelection, setContent, undo)
+import Tiptap.Extension (InHtml(..), Inclusive(..), OnSplit(..), Placement(..), atom, attributesOn, code, element, excludingMarks, mark, off, starterKit, text)
+import Yoga.JSON (unsafeStringify)
+
+main :: Effect Unit
+main = runSpecAndExitProcess [ consoleReporter ] spec
+
+spec :: Spec Unit
+spec = describe "An editor outside React" do
+  it "keeps a document with its own marks, atoms and attributes as it was given" do
+    editor <- createEditor { extensions, content: annotated } # liftEffect
+    json <- getJSON editor # liftEffect
+    unsafeStringify json `shouldEqual` unsafeStringify annotated
+
+  it "lets inline code share its text with other marks" do
+    editor <- createEditor { extensions, content: codeInNote } # liftEffect
+    json <- getJSON editor # liftEffect
+    unsafeStringify json `shouldEqual` unsafeStringify codeInNote
+
+  it "takes back a new document with undo" do
+    editor <- createEditor { extensions, content: annotated } # liftEffect
+    setContent plain editor # liftEffect
+    undo editor # liftEffect
+    json <- getJSON editor # liftEffect
+    unsafeStringify json `shouldEqual` unsafeStringify annotated
+
+  it "keeps a replaced document out of undo" do
+    editor <- createEditor { extensions, content: annotated } # liftEffect
+    replaceContentKeepingSelection plain editor # liftEffect
+    undo editor # liftEffect
+    json <- getJSON editor # liftEffect
+    unsafeStringify json `shouldEqual` unsafeStringify plain
+
+  it "replaces only what changed, giving the rest its new attributes" do
+    editor <- createEditor { extensions, content: plain } # liftEffect
+    replaceContentKeepingSelection moved editor # liftEffect
+    json <- getJSON editor # liftEffect
+    unsafeStringify json `shouldEqual` unsafeStringify moved
+  where
+  extensions =
+    [ starterKit { trailingNode: off, underline: off, code: off }
+    , code # excludingMarks []
+    , attributesOn [ TypeName "paragraph" ] [ { name: AttributeName "from", onSplit: DroppedOnSplit, inHtml: LeftOutOfHtml } ]
+    , mark { name: TypeName "note", attributes: [ AttributeName "says" ], tag: TagName "mark", className: ClassName "note", inclusive: Exclusive, excludes: [] }
+    , atom
+        { name: TypeName "footnote"
+        , placement: InlineAtom
+        , attributes: [ AttributeName "label" ]
+        , render: \_ -> element "sup" [ "class" /\ "footnote" ] [ text "1" ]
+        , plainText: \_ -> "[1]"
+        }
+    ]
+  annotated = Content $ unsafeToForeign
+    { type: "doc"
+    , content:
+        [ { type: "paragraph"
+          , attrs: { from: 12 }
+          , content:
+              [ unsafeToForeign { type: "text", marks: [ { type: "note", attrs: { says: "Wer?" } } ], text: "Hallo " }
+              , unsafeToForeign { type: "footnote", attrs: { label: "1" } }
+              ]
+          }
+        ]
+    }
+  codeInNote = Content $ unsafeToForeign
+    { type: "doc"
+    , content: [ { type: "paragraph", attrs: { from: unsafeToForeign 1 }, content: [ { type: "text", marks: [ unsafeToForeign { type: "code" }, unsafeToForeign { type: "note", attrs: { says: "?" } } ], text: "x" } ] } ]
+    }
+  moved = Content $ unsafeToForeign
+    { type: "doc", content: [ { type: "paragraph", attrs: { from: unsafeToForeign 7 }, content: [ { type: "text", text: "Neu" } ] }, { type: "paragraph", attrs: { from: unsafeToForeign 9 }, content: [ { type: "text", text: "Dazu" } ] } ] }
+  plain = Content $ unsafeToForeign
+    { type: "doc", content: [ { type: "paragraph", attrs: { from: unsafeToForeign 3 }, content: [ { type: "text", text: "Neu" } ] } ] }
