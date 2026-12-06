@@ -10,6 +10,7 @@
         "@tiptap/extension-code": "^3.35.1",
         "@tiptap/extension-link": "^3.35.1",
         "@tiptap/extension-list": "^3.35.1",
+        "@tiptap/extensions": "^3.35.1",
         "@tiptap/pm": "^3.35.1",
         "@tiptap/react": "^3.35.1",
         "@tiptap/starter-kit": "^3.35.1",
@@ -17,6 +18,7 @@
         "react-dom": "18.3.1",
       },
       "peerDependencies": {
+        "@floating-ui/dom": ">=1",
         "@tiptap/core": ">=3",
         "@tiptap/extension-code": ">=3",
         "@tiptap/extension-link": ">=3",

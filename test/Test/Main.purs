@@ -12,10 +12,11 @@ import Test.Spec.Reporter (consoleReporter)
 import Test.Spec.Runner.Node (runSpecAndExitProcess)
 import Tiptap (AttributeName(..), ClassName(..), Content(..), TagName(..), TypeName(..), createEditor, getJSON, replaceContentKeepingSelection, setContent, undo)
 import Tiptap.Extension (InHtml(..), Inclusive(..), OnSplit(..), Placement(..), atom, attributesOn, code, element, excludingMarks, mark, off, starterKit, text)
+import Test.Vim as Vim
 import Yoga.JSON (unsafeStringify)
 
 main :: Effect Unit
-main = runSpecAndExitProcess [ consoleReporter ] spec
+main = runSpecAndExitProcess [ consoleReporter ] (spec *> Vim.spec)
 
 spec :: Spec Unit
 spec = describe "An editor outside React" do

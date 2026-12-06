@@ -7,6 +7,7 @@
   },
   "peerDependencies": {
     "@tiptap/core": ">=3",
+    "@tiptap/extensions": ">=3",
     "@tiptap/extension-code": ">=3",
     "@tiptap/extension-link": ">=3",
     "@tiptap/extension-list": ">=3",
@@ -23,6 +24,7 @@
     "@tiptap/extension-code": "^3.35.1",
     "@tiptap/extension-link": "^3.35.1",
     "@tiptap/extension-list": "^3.35.1",
+    "@tiptap/extensions": "^3.35.1",
     "@tiptap/pm": "^3.35.1",
     "@tiptap/react": "^3.35.1",
     "@tiptap/starter-kit": "^3.35.1",
