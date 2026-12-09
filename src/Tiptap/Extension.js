@@ -1,4 +1,6 @@
 import { Extension, Mark, Node, mergeAttributes } from "@tiptap/core";
+import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import StarterKit from "@tiptap/starter-kit";
 import Link from "@tiptap/extension-link";
 import Code from "@tiptap/extension-code";
@@ -89,4 +91,43 @@ export const atomImpl = (spec) =>
       return [tag, mergeAttributes(attributes, HTMLAttributes, { "data-atom": spec.name }), ...children];
     },
     renderText: ({ node }) => spec.plainText(node.attrs),
+  });
+
+// While the editor doesn't have the focus (someone types in a field next to it), its selection
+// stays visible: the selected text gets the class.
+export const blurredSelectionImpl = (className) =>
+  Extension.create({
+    name: "blurredSelection",
+    addProseMirrorPlugins() {
+      const key = new PluginKey("blurredSelection");
+      return [
+        new Plugin({
+          key,
+          state: {
+            init: () => false,
+            apply: (tr, focused) => {
+              const told = tr.getMeta(key);
+              return told === undefined ? focused : told;
+            },
+          },
+          props: {
+            decorations(state) {
+              const { from, to } = state.selection;
+              if (key.getState(state) || from === to) return null;
+              return DecorationSet.create(state.doc, [Decoration.inline(from, to, { class: className })]);
+            },
+            handleDOMEvents: {
+              focus: (view) => {
+                view.dispatch(view.state.tr.setMeta(key, true));
+                return false;
+              },
+              blur: (view) => {
+                view.dispatch(view.state.tr.setMeta(key, false));
+                return false;
+              },
+            },
+          },
+        }),
+      ];
+    },
   });

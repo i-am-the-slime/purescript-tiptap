@@ -36,6 +36,7 @@ module Tiptap.Extension
   , Element
   , element
   , text
+  , blurredSelection
   ) where
 
 import Prelude
@@ -221,3 +222,10 @@ outputSpec { tag, attributes, children } = unsafeToForeign ([ unsafeToForeign (u
   child = case _ of
     HtmlElement inner -> outputSpec inner
     HtmlText string -> unsafeToForeign string
+
+-- | Keeps the selection visible while the editor doesn't have the focus, say while a note on it
+-- | is written in a field next to the editor: the selected text gets the class.
+blurredSelection :: ClassName -> Extension
+blurredSelection (ClassName name) = blurredSelectionImpl name
+
+foreign import blurredSelectionImpl :: String -> Extension
