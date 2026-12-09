@@ -89,6 +89,16 @@ export const selectedTextImpl = (editor) => {
   return editor.state.doc.textBetween(from, to, " ", "");
 };
 
+export const textBeforeCursorImpl = (editor) => {
+  const { $head } = editor.state.selection;
+  return $head.parent.textBetween(0, $head.parentOffset, undefined, "\uFFFC");
+};
+
+export const replaceBeforeCursorImpl = (count, text, editor) => {
+  const { head } = editor.state.selection;
+  editor.view.dispatch(editor.state.tr.insertText(text, head - count, head));
+};
+
 export const selectionBoxImpl = (editor) => {
   const { from, to } = editor.state.selection;
   const start = editor.view.coordsAtPos(from);

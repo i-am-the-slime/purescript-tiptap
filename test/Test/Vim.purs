@@ -14,7 +14,7 @@ import Effect.Ref as Ref
 import Foreign (Foreign, unsafeToForeign)
 import Test.Spec (Spec, describe, it)
 import Test.Spec.Assertions (shouldEqual)
-import Tiptap (AttributeName(..), ClassName(..), Content(..), Editor, TagName(..), TypeName(..), createEditor, getJSON)
+import Tiptap (AttributeName(..), ClassName(..), Content(..), Editor, TagName(..), TypeName(..), createEditor, getJSON, replaceBeforeCursor, textBeforeCursor)
 import Tiptap.Extension (Inclusive(..), Placement(..), atom, element, mark, off, starterKit, text)
 import Tiptap.Vim (Mode(..), Status, VisualKind(..), feedKeys, status, vim)
 import Tiptap.Vim.Command (Command(..), Entry(..), Ex(..), Key(..), Motion(..), Operator(..), ParseMode(..), Parsed(..), Target(..), keyFromEvent, keys, parse, parseEx)
@@ -262,6 +262,23 @@ spec = do
       jsonOf editor >>= shouldEqual (stringify [ list [ "eins", "zwei" ] ])
       feedKeys "odrei<Esc>" editor # liftEffect
       jsonOf editor >>= shouldEqual (stringify [ list [ "eins", "zwei", "drei" ] ])
+
+  describe "Completing what is typed" do
+    it "reads the line up to the cursor, an atom as one U+FFFC, and replaces its end with the completion" do
+      editor <- editorWith [ paragraph [ plain "Erste" ], paragraph [ plain "Über ", footnote, plain " siehe [[Zwe" ] ]
+      feedKeys "jA" editor # liftEffect
+      textBeforeCursor editor # liftEffect >>= shouldEqual "Über \xFFFC siehe [[Zwe"
+      replaceBeforeCursor 5 "[[Zweite Notiz]]" editor # liftEffect
+      textsOf editor >>= shouldEqual [ "Erste", "Über [1] siehe [[Zweite Notiz]]" ]
+      textBeforeCursor editor # liftEffect >>= shouldEqual "Über \xFFFC siehe [[Zweite Notiz]]"
+      feedKeys "!" editor # liftEffect
+      textsOf editor >>= shouldEqual [ "Erste", "Über [1] siehe [[Zweite Notiz]]!" ]
+
+    it "never replaces past the start of the line" do
+      editor <- editorWith [ paragraph [ plain "Erste" ], paragraph [ plain "ab" ] ]
+      feedKeys "jA" editor # liftEffect
+      replaceBeforeCursor 10 "xy" editor # liftEffect
+      textsOf editor >>= shouldEqual [ "Erste", "xy" ]
   where
   lines :: Text
   lines =

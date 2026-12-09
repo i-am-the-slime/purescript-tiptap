@@ -19,6 +19,8 @@ module Tiptap
   , toggleMark
   , markSelection
   , selectedText
+  , textBeforeCursor
+  , replaceBeforeCursor
   , Box
   , selectionBox
   , bubbleMenu
@@ -33,6 +35,7 @@ import Data.Nullable (Nullable, toMaybe)
 import Effect (Effect)
 import Effect.Uncurried (EffectFn1, EffectFn2, EffectFn3, mkEffectFn1, runEffectFn1, runEffectFn2, runEffectFn3)
 import Data.Newtype (un)
+import Data.String.CodeUnits as String
 import Prim.Row (class Union)
 import React.Basic (JSX, ReactComponent, element)
 import React.Basic.Hooks (Hook, unsafeHook)
@@ -127,6 +130,23 @@ selectedText :: Editor -> Effect String
 selectedText = runEffectFn1 selectedTextImpl
 
 foreign import selectedTextImpl :: EffectFn1 Editor String
+
+-- | The cursor's line (its textblock) from its start up to the cursor. Whatever in it isn't text
+-- | (a line break, an inline atom) counts as one U+FFFC, so its length is how far the cursor is
+-- | into the line.
+textBeforeCursor :: Editor -> Effect String
+textBeforeCursor = runEffectFn1 textBeforeCursorImpl
+
+foreign import textBeforeCursorImpl :: EffectFn1 Editor String
+
+-- | Replaces the last characters before the cursor (counted as `textBeforeCursor` counts them,
+-- | at most back to the line's start) with the text, the cursor after it: for completing a word.
+replaceBeforeCursor :: Int -> String -> Editor -> Effect Unit
+replaceBeforeCursor count replacement editor = do
+  before <- textBeforeCursor editor
+  runEffectFn3 replaceBeforeCursorImpl (clamp 0 (String.length before) count) replacement editor
+
+foreign import replaceBeforeCursorImpl :: EffectFn3 Int String Editor Unit
 
 -- | Where something is in the window, in CSS pixels.
 type Box = { top :: Number, bottom :: Number, left :: Number, right :: Number }
