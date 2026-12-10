@@ -10,7 +10,7 @@ import Test.Spec (Spec, describe, it)
 import Test.Spec.Assertions (shouldEqual)
 import Test.Spec.Reporter (consoleReporter)
 import Test.Spec.Runner.Node (runSpecAndExitProcess)
-import Tiptap (AttributeName(..), ClassName(..), Content(..), TagName(..), TypeName(..), createEditor, getJSON, replaceContentKeepingSelection, setContent, undo)
+import Tiptap (AttributeName(..), ClassName(..), Content(..), TagName(..), TypeName(..), createEditor, getJSON, replaceBeforeCursor, replaceContentKeepingSelection, setContent, textBeforeCursor, undo)
 import Tiptap.Extension (InHtml(..), Inclusive(..), OnSplit(..), Placement(..), atom, attributesOn, code, element, excludingMarks, mark, off, starterKit, text)
 import Test.Vim as Vim
 import Yoga.JSON (unsafeStringify)
@@ -49,7 +49,23 @@ spec = describe "An editor outside React" do
     replaceContentKeepingSelection moved editor # liftEffect
     json <- getJSON editor # liftEffect
     unsafeStringify json `shouldEqual` unsafeStringify moved
+
+  it "keeps the cursor on its character when someone else writes in its paragraph, before it or after it, or in another one" do
+    editor <- createEditor { extensions, content: twoParagraphs "zwei" "Drei vier" } # liftEffect
+    replaceBeforeCursor 0 "Eins " editor # liftEffect
+    textBeforeCursor editor # liftEffect >>= (_ `shouldEqual` "Eins ")
+    replaceContentKeepingSelection (twoParagraphs "Ach, Eins zwei" "Drei vier") editor # liftEffect
+    textBeforeCursor editor # liftEffect >>= (_ `shouldEqual` "Ach, Eins ")
+    replaceContentKeepingSelection (twoParagraphs "Ach, Eins zwei und drei 🗂" "Drei vier") editor # liftEffect
+    textBeforeCursor editor # liftEffect >>= (_ `shouldEqual` "Ach, Eins ")
+    replaceContentKeepingSelection (twoParagraphs "Ach, Eins zwei und drei 🗂" "Vorne. Drei vier") editor # liftEffect
+    textBeforeCursor editor # liftEffect >>= (_ `shouldEqual` "Ach, Eins ")
+    replaceContentKeepingSelection (twoParagraphs "Ach, Eins Eins zwei und drei 🗂" "Vorne. Drei vier") editor # liftEffect
+    json <- getJSON editor # liftEffect
+    unsafeStringify json `shouldEqual` unsafeStringify (twoParagraphs "Ach, Eins Eins zwei und drei 🗂" "Vorne. Drei vier")
   where
+  twoParagraphs first second = Content $ unsafeToForeign
+    { type: "doc", content: [ { type: "paragraph", attrs: { from: unsafeToForeign 1 }, content: [ { type: "text", text: first } ] }, { type: "paragraph", attrs: { from: unsafeToForeign 2 }, content: [ { type: "text", text: second } ] } ] }
   extensions =
     [ starterKit { trailingNode: off, underline: off, code: off }
     , code # excludingMarks []

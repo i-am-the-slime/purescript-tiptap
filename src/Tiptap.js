@@ -26,31 +26,17 @@ export const setContentImpl = (content, editor) => {
   editor.commands.setContent(content, { emitUpdate: false });
 };
 
-// Only the top-level blocks whose content changed are replaced; the others keep their place and
-// just take the new attributes, so the selection moves along with the steps.
+// Only what changed is replaced: the top-level blocks whose content differs, and inside a block
+// that is the only one changed (with its counterpart of the same kind), only the characters that
+// differ. The rest keeps its place and just takes the new attributes, so the selection moves along
+// with the steps: a cursor in the same paragraph as the change, before or after it, stays on its
+// character.
 export const replaceContentKeepingSelectionImpl = (content, editor) => {
   const after = editor.schema.nodeFromJSON(content);
   editor
     .chain()
     .command(({ tr }) => {
-      const before = tr.doc;
-      const same = (a, b) => a.type === b.type && a.content.eq(b.content);
-      let first = 0;
-      while (first < before.childCount && first < after.childCount && same(before.child(first), after.child(first))) first++;
-      let endBefore = before.childCount;
-      let endAfter = after.childCount;
-      while (endBefore > first && endAfter > first && same(before.child(endBefore - 1), after.child(endAfter - 1))) {
-        endBefore--;
-        endAfter--;
-      }
-      const positionOf = (doc, index) => {
-        let position = 0;
-        for (let i = 0; i < index; i++) position += doc.child(i).nodeSize;
-        return position;
-      };
-      const replacement = [];
-      for (let i = first; i < endAfter; i++) replacement.push(after.child(i));
-      tr.replaceWith(positionOf(before, first), positionOf(before, endBefore), Fragment.from(replacement));
+      replaceChanged(tr, tr.doc, after, 0);
       tr.doc.forEach((node, offset, index) => {
         const wanted = after.child(index);
         if (!attrsEqual(node.attrs, wanted.attrs)) tr.setNodeMarkup(offset, null, wanted.attrs, wanted.marks);
@@ -59,6 +45,52 @@ export const replaceContentKeepingSelectionImpl = (content, editor) => {
       return true;
     })
     .run();
+};
+
+// `before`'s children (its content starts at `inside` in the transaction's document) made
+// `after`'s, replacing as little as it can.
+const replaceChanged = (tr, before, after, inside) => {
+  const same = (a, b) => a.type === b.type && a.content.eq(b.content);
+  let first = 0;
+  while (first < before.childCount && first < after.childCount && same(before.child(first), after.child(first))) first++;
+  let endBefore = before.childCount;
+  let endAfter = after.childCount;
+  while (endBefore > first && endAfter > first && same(before.child(endBefore - 1), after.child(endAfter - 1))) {
+    endBefore--;
+    endAfter--;
+  }
+  if (first === endBefore && first === endAfter) return;
+  const positionOf = (node, index) => {
+    let position = inside;
+    for (let i = 0; i < index; i++) position += node.child(i).nodeSize;
+    return position;
+  };
+  const one = endBefore - first === 1 && endAfter - first === 1 && before.child(first).type === after.child(first).type;
+  if (one && before.child(first).isTextblock) {
+    const was = before.child(first);
+    const is = after.child(first);
+    const at = positionOf(before, first) + 1;
+    if (!attrsEqual(was.attrs, is.attrs)) tr.setNodeMarkup(at - 1, null, is.attrs, is.marks);
+    const start = was.content.findDiffStart(is.content);
+    if (start === null) return;
+    let { a: endWas, b: endIs } = was.content.findDiffEnd(is.content);
+    // Repeated characters let the end run past the start: the change is at least empty.
+    const overlap = start - Math.min(endWas, endIs);
+    if (overlap > 0) {
+      endWas += overlap;
+      endIs += overlap;
+    }
+    tr.replace(at + start, at + endWas, is.slice(start, endIs));
+  } else if (one && !before.child(first).isLeaf && !before.child(first).isAtom) {
+    const at = positionOf(before, first);
+    const wanted = after.child(first);
+    if (!attrsEqual(before.child(first).attrs, wanted.attrs)) tr.setNodeMarkup(at, null, wanted.attrs, wanted.marks);
+    replaceChanged(tr, before.child(first), wanted, at + 1);
+  } else {
+    const replacement = [];
+    for (let i = first; i < endAfter; i++) replacement.push(after.child(i));
+    tr.replaceWith(positionOf(before, first), positionOf(before, endBefore), Fragment.from(replacement));
+  }
 };
 
 const attrsEqual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
