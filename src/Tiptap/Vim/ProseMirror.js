@@ -38,7 +38,10 @@ export const vimExtensionImpl = (spec) =>
           return {
             update: (view, before) => {
               highlights.paint(spec.paint(view.state));
-              if (vimKey.getState(view.state) !== vimKey.getState(before)) spec.changed(view.state);
+              if (vimKey.getState(view.state) !== vimKey.getState(before)) {
+                spec.changed(view.state);
+                caretTakenAnew(view);
+              }
             },
             destroy: () => highlights.paint([]),
           };
@@ -46,6 +49,15 @@ export const vimExtensionImpl = (spec) =>
       }),
     ],
   });
+
+// On an empty line the cursor is a widget the caret stands beside. Once it is gone (insert mode),
+// WebKit types nothing at that caret, though it reports the same spot; set again where it is, it does.
+const caretTakenAnew = (view) => {
+  const { selection: at } = view.state;
+  if (!view.hasFocus() || !at.empty || at.$head.parent.content.size > 0) return;
+  const { node, offset } = view.domAtPos(at.head);
+  view.dom.ownerDocument.getSelection()?.collapse(node, offset);
+};
 
 // A highlight is painted by the browser over the text as it is (CSS Custom Highlights), so the text
 // around it keeps its shaping (kerning, ligatures) and nothing moves; where the browser has none,
