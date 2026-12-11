@@ -7,9 +7,10 @@
 -- | Vim brings its own undo history (one step per change, however long the typing after it
 -- | takes), so leave the StarterKit's `undoRedo` off.
 -- |
--- | The editor gets the class `vim-normal`, `vim-insert` or `vim-visual`; the block cursor is a
--- | `.vim-cursor` (a `.vim-cursor-empty` span on an empty line) and search matches are
--- | `.vim-match`, for you to style.
+-- | The editor gets the class `vim-normal`, `vim-insert` or `vim-visual`; the block cursor is the
+-- | CSS highlight `::highlight(vim-cursor)` (the browser paints it over the text, so moving it moves
+-- | nothing; a `.vim-cursor` span where there are no CSS highlights, and a `.vim-cursor-empty` span
+-- | on an empty line), search matches are `.vim-match`, for you to style.
 -- |
 -- | `gc` is an operator that selects what it covers (`gciw`, `gcc`, `gc` in visual mode) and
 -- | calls `note`: for commenting on it.

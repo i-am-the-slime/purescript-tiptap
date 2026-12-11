@@ -93,7 +93,10 @@ type Box = { left :: Number, right :: Number, top :: Number, bottom :: Number }
 
 type PressedKey = { key :: String, ctrl :: Boolean, meta :: Boolean, alt :: Boolean }
 
--- | Something drawn over the document: `kind` is `"inline"`, `"node"` or `"widget"`.
+-- | Something drawn over the document: `kind` is `"inline"`, `"node"` or `"widget"`, or
+-- | `"highlight"`: the CSS highlight `className` (`::highlight(name)`), painted over the text without
+-- | touching it, so nothing around it is shaped or laid out anew (an inline decoration where the
+-- | browser has no CSS highlights).
 type Decoration = { kind :: String, from :: Pos, to :: Pos, className :: String }
 
 -- | How the vim plugin behaves, all decided by vim's state `v`.

@@ -29,17 +29,57 @@ export const vimExtensionImpl = (spec) =>
         props: {
           handleKeyDown: (view, event) => spec.keyDown(view, event),
           handleTextInput: (view) => spec.blocksTyping(view.state),
-          decorations: (state) => DecorationSet.create(state.doc, spec.paint(state).map(decoration)),
+          decorations: (state) => DecorationSet.create(state.doc, spec.paint(state).filter(inTheDocument).map(decoration)),
           attributes: (state) => spec.attributes(state),
         },
-        view: () => ({
-          update: (view, before) => {
-            if (vimKey.getState(view.state) !== vimKey.getState(before)) spec.changed(view.state);
-          },
-        }),
+        view: (view) => {
+          const highlights = highlightsOf(view);
+          highlights.paint(spec.paint(view.state));
+          return {
+            update: (view, before) => {
+              highlights.paint(spec.paint(view.state));
+              if (vimKey.getState(view.state) !== vimKey.getState(before)) spec.changed(view.state);
+            },
+            destroy: () => highlights.paint([]),
+          };
+        },
       }),
     ],
   });
+
+// A highlight is painted by the browser over the text as it is (CSS Custom Highlights), so the text
+// around it keeps its shaping (kerning, ligatures) and nothing moves; where the browser has none,
+// it is an inline decoration with that class.
+const canHighlight = () => typeof Highlight === "function" && globalThis.CSS?.highlights !== undefined;
+
+const inTheDocument = ({ kind }) => kind !== "highlight" || !canHighlight();
+
+// The editor's highlights, by name: painted anew after every update of the view.
+const highlightsOf = (view) => {
+  const own = new Map();
+  return {
+    paint: (painted) => {
+      if (!canHighlight()) return;
+      const wanted = painted.filter(({ kind }) => kind === "highlight");
+      for (const name of new Set([...own.keys(), ...wanted.map(({ className }) => className)])) {
+        const highlight = own.get(name) ?? new Highlight();
+        own.set(name, highlight);
+        highlight.clear();
+        for (const { from, to, className } of wanted) if (className === name) highlight.add(rangeIn(view, from, to));
+        if (highlight.size > 0) CSS.highlights.set(name, highlight);
+        else if (CSS.highlights.get(name) === highlight) CSS.highlights.delete(name);
+      }
+    },
+  };
+};
+
+const rangeIn = (view, from, to) => {
+  const start = view.domAtPos(from), end = view.domAtPos(to);
+  const range = document.createRange();
+  range.setStart(start.node, start.offset);
+  range.setEnd(end.node, end.offset);
+  return range;
+};
 
 const decoration = ({ kind, from, to, className }) => {
   if (kind === "node") return Decoration.node(from, to, { class: className });

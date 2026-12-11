@@ -738,8 +738,8 @@ adjusted transactions state = do
       pure (notNull tr)
     _ -> pure null
 
--- | The block cursor on the character (or atom) under the cursor in normal and visual mode, and
--- | what the search finds.
+-- | The block cursor on the character (or atom) under the cursor in normal and visual mode, as a
+-- | highlight, so moving it changes nothing but paint; and what the search finds.
 paint :: State -> Array Decoration
 paint state = matches <> cursor
   where
@@ -751,8 +751,8 @@ paint state = matches <> cursor
     _ -> if chosen.node then chosen.from else chosen.head
   cursor = case vim.mode, charKind doc at of
     Insert, _ -> []
-    _, TextChar -> [ { kind: "inline", from: at, to: at + Pos 1, className: "vim-cursor" } ]
-    _, InlineAtom -> [ { kind: "node", from: at, to: at + Pos 1, className: "vim-cursor" } ]
+    _, TextChar -> [ { kind: "highlight", from: at, to: at + Pos 1, className: "vim-cursor" } ]
+    _, InlineAtom -> [ { kind: "highlight", from: at, to: at + Pos 1, className: "vim-cursor" } ]
     _, BlockAtom -> []
     _, NoChar -> [ { kind: "widget", from: at, to: at, className: "vim-cursor vim-cursor-empty" } ]
   searching = case vim.commandLine of
