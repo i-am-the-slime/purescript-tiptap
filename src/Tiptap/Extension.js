@@ -144,40 +144,64 @@ export const atomImpl = (spec) =>
   });
 
 // While the editor doesn't have the focus (someone types in a field next to it), its selection
-// stays visible: the selected text gets the class.
+// stays visible: a CSS highlight (`::highlight(<className>)`) the browser paints over the text as it
+// is, so nothing in the text is split or moves (WebKit would shape the pieces anew); where the
+// browser has no CSS highlights, an inline decoration with that class.
 export const blurredSelectionImpl = (className) =>
   Extension.create({
     name: "blurredSelection",
     addProseMirrorPlugins() {
       const key = new PluginKey("blurredSelection");
+      let shown = null;
+      const kept = (view, state) => {
+        const { from, to } = state.selection;
+        return view.hasFocus() || from === to ? null : { from, to };
+      };
+      const paint = (view) => {
+        if (!canHighlight()) return;
+        const keep = kept(view, view.state);
+        const highlight = new Highlight();
+        if (keep) highlight.add(rangeIn(view, keep.from, keep.to));
+        if (highlight.size > 0) CSS.highlights.set(className, highlight);
+        else CSS.highlights.delete(className);
+      };
+      const redrawn = (view) => {
+        view.dispatch(view.state.tr.setMeta(key, true));
+        return false;
+      };
       return [
         new Plugin({
           key,
-          state: {
-            init: () => false,
-            apply: (tr, focused) => {
-              const told = tr.getMeta(key);
-              return told === undefined ? focused : told;
-            },
-          },
           props: {
             decorations(state) {
-              const { from, to } = state.selection;
-              if (key.getState(state) || from === to) return null;
-              return DecorationSet.create(state.doc, [Decoration.inline(from, to, { class: className })]);
+              if (canHighlight() || !shown) return null;
+              const keep = kept(shown, state);
+              return keep ? DecorationSet.create(state.doc, [Decoration.inline(keep.from, keep.to, { class: className })]) : null;
             },
-            handleDOMEvents: {
-              focus: (view) => {
-                view.dispatch(view.state.tr.setMeta(key, true));
-                return false;
+            handleDOMEvents: { focus: redrawn, blur: redrawn },
+          },
+          view: (view) => {
+            shown = view;
+            paint(view);
+            return {
+              update: paint,
+              destroy: () => {
+                shown = null;
+                if (canHighlight()) CSS.highlights.delete(className);
               },
-              blur: (view) => {
-                view.dispatch(view.state.tr.setMeta(key, false));
-                return false;
-              },
-            },
+            };
           },
         }),
       ];
     },
   });
+
+const canHighlight = () => typeof Highlight === "function" && globalThis.CSS?.highlights !== undefined;
+
+const rangeIn = (view, from, to) => {
+  const start = view.domAtPos(from), end = view.domAtPos(to);
+  const range = document.createRange();
+  range.setStart(start.node, start.offset);
+  range.setEnd(end.node, end.offset);
+  return range;
+};
