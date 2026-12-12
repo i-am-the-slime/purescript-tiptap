@@ -76,6 +76,56 @@ export const markImpl = (spec) =>
     ],
   });
 
+// The mark in a wrapper the page dresses. Each wrapper on screen is kept in the extension's
+// storage, so `redressMarksImpl` can dress them all again; ProseMirror is told to ignore what the
+// page changes on a wrapper's attributes.
+export const dressedMarkImpl = (spec) =>
+  Mark.create({
+    name: spec.name,
+    inclusive: spec.inclusive,
+    excludes: spec.excludes,
+    addAttributes: () => inHtml(spec.attributes),
+    addStorage: () => ({ wrappers: new Set() }),
+    parseHTML: () => [
+      { tag: `${spec.wrapper}[data-mark="${spec.name}"]`, contentElement: (dom) => dom.querySelector(spec.tag) ?? dom },
+    ],
+    renderHTML: ({ HTMLAttributes }) => [
+      spec.wrapper,
+      mergeAttributes(HTMLAttributes, { "data-mark": spec.name }),
+      [spec.tag, { class: spec.className }, 0],
+    ],
+    addMarkView() {
+      const wrappers = this.storage.wrappers;
+      return ({ mark, HTMLAttributes }) => {
+        const dom = document.createElement(spec.wrapper);
+        for (const [name, value] of Object.entries(HTMLAttributes)) dom.setAttribute(name, value);
+        dom.setAttribute("data-mark", spec.name);
+        const contentDOM = document.createElement(spec.tag);
+        contentDOM.className = spec.className;
+        dom.append(contentDOM);
+        let dressedWith = [];
+        const wrapper = {
+          redress: () => {
+            const dress = spec.dress(mark.attrs)();
+            if (dom.className !== dress.className) dom.className = dress.className;
+            const names = dress.attributes.map((attribute) => attribute.name);
+            for (const name of dressedWith) if (!names.includes(name)) dom.removeAttribute(name);
+            for (const { name, value } of dress.attributes) if (dom.getAttribute(name) !== value) dom.setAttribute(name, value);
+            dressedWith = names;
+          },
+        };
+        wrapper.redress();
+        wrappers.add(wrapper);
+        return {
+          dom,
+          contentDOM,
+          ignoreMutation: (mutation) => mutation.type === "attributes" && mutation.target === dom,
+          destroy: () => wrappers.delete(wrapper),
+        };
+      };
+    },
+  });
+
 export const atomImpl = (spec) =>
   Node.create({
     name: spec.name,

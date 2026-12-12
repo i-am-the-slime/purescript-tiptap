@@ -29,6 +29,9 @@ module Tiptap.Extension
   , Inclusive(..)
   , MarkSpec
   , mark
+  , DressedMarkSpec
+  , Dress
+  , dressedMark
   , Placement(..)
   , AtomSpec
   , atom
@@ -41,6 +44,7 @@ module Tiptap.Extension
 
 import Prelude
 
+import Effect (Effect)
 import Data.Newtype (un)
 import Data.Tuple.Nested (type (/\), (/\))
 import Foreign (Foreign, unsafeToForeign)
@@ -176,6 +180,44 @@ mark spec = markImpl
   }
 
 foreign import markImpl :: { name :: String, attributes :: Array String, tag :: String, className :: String, inclusive :: Boolean, excludes :: String } -> Extension
+
+-- | A mark in a wrapper the page dresses: `<wrapper data-mark="name" class="…"><tag class="className">…</tag></wrapper>`.
+-- | `dress` gives each wrapper its classes and attributes, from the mark's attributes and how
+-- | things stand outside the document right now; `redressMarks` asks again for every wrapper on
+-- | screen once that changed. Whatever the page puts on a wrapper, the editor leaves alone.
+-- |
+-- |     dressedMark { name: TypeName "note", attributes: [ AttributeName "id" ], wrapper: TagName "span", tag: TagName "mark", className: ClassName "note-text", inclusive: Exclusive, excludes: [], dress: \_ -> pure { classes: ClassName "note answered", attributes: [] } }
+type DressedMarkSpec =
+  { name :: TypeName
+  , attributes :: Array AttributeName
+  , wrapper :: TagName
+  , tag :: TagName
+  , className :: ClassName
+  , inclusive :: Inclusive
+  , excludes :: Array TypeName
+  , dress :: Attributes -> Effect Dress
+  }
+
+-- | A wrapper's classes, and attributes of its own (beside `data-mark` and the mark's).
+type Dress = { classes :: ClassName, attributes :: Array (AttributeName /\ String) }
+
+dressedMark :: DressedMarkSpec -> Extension
+dressedMark spec = dressedMarkImpl
+  { name: un TypeName spec.name
+  , attributes: spec.attributes <#> un AttributeName
+  , wrapper: un TagName spec.wrapper
+  , tag: un TagName spec.tag
+  , className: un ClassName spec.className
+  , inclusive: case spec.inclusive of
+      Inclusive -> true
+      Exclusive -> false
+  , excludes: joinWith " " (spec.excludes <#> un TypeName)
+  , dress: spec.dress >>> map plain
+  }
+  where
+  plain dress = { className: un ClassName dress.classes, attributes: dress.attributes <#> \(AttributeName name /\ value) -> { name, value } }
+
+foreign import dressedMarkImpl :: { name :: String, attributes :: Array String, wrapper :: String, tag :: String, className :: String, inclusive :: Boolean, excludes :: String, dress :: Attributes -> Effect { className :: String, attributes :: Array { name :: String, value :: String } } } -> Extension
 
 -- | Whether an atom sits in the text, or between blocks.
 data Placement = InlineAtom | BlockAtom

@@ -10,13 +10,52 @@ import Test.Spec (Spec, describe, it)
 import Test.Spec.Assertions (shouldEqual)
 import Test.Spec.Reporter (consoleReporter)
 import Test.Spec.Runner.Node (runSpecAndExitProcess)
-import Tiptap (AttributeName(..), ClassName(..), Content(..), TagName(..), TypeName(..), createEditor, getJSON, replaceBeforeCursor, replaceContentKeepingSelection, setContent, textBeforeCursor, undo)
-import Tiptap.Extension (InHtml(..), Inclusive(..), OnSplit(..), Placement(..), atom, attributesOn, code, element, excludingMarks, mark, off, starterKit, text)
+import Effect.Ref as Ref
+import Effect.Uncurried (EffectFn1, runEffectFn1)
+import Tiptap (AttributeName(..), ClassName(..), Content(..), Editor, TagName(..), TypeName(..), createEditor, getJSON, redressMarks, replaceBeforeCursor, replaceContentKeepingSelection, setContent, textBeforeCursor, undo)
+import Tiptap.Extension (InHtml(..), Inclusive(..), OnSplit(..), Placement(..), atom, attributesOn, code, dressedMark, element, excludingMarks, mark, off, starterKit, text)
 import Test.Vim as Vim
 import Yoga.JSON (unsafeStringify)
 
 main :: Effect Unit
-main = runSpecAndExitProcess [ consoleReporter ] (spec *> Vim.spec)
+main = runSpecAndExitProcess [ consoleReporter ] (spec *> dressedMarks *> Vim.spec)
+
+dressedMarks :: Spec Unit
+dressedMarks = describe "A dressed mark" do
+  it "is drawn in its wrapper, dressed as the page says" do
+    standing <- Ref.new "open" # liftEffect
+    editor <- createEditor { extensions: dressed standing, content: noted } # liftEffect
+    shown <- shownHtml editor # liftEffect
+    shown `shouldEqual` "<p><span data-says=\"&quot;Wer?&quot;\" data-mark=\"note\" class=\"note open\" data-standing=\"open\"><mark class=\"note-text\">Hallo</mark></span></p>"
+
+  it "is dressed again once how its note stands has changed" do
+    standing <- Ref.new "open" # liftEffect
+    editor <- createEditor { extensions: dressed standing, content: noted } # liftEffect
+    Ref.write "answered" standing # liftEffect
+    redressMarks (TypeName "note") editor # liftEffect
+    shown <- shownHtml editor # liftEffect
+    shown `shouldEqual` "<p><span data-says=\"&quot;Wer?&quot;\" data-mark=\"note\" class=\"note answered\" data-standing=\"answered\"><mark class=\"note-text\">Hallo</mark></span></p>"
+
+  it "keeps the document as it was given" do
+    standing <- Ref.new "open" # liftEffect
+    editor <- createEditor { extensions: dressed standing, content: noted } # liftEffect
+    json <- getJSON editor # liftEffect
+    unsafeStringify json `shouldEqual` unsafeStringify noted
+  where
+  dressed standing =
+    [ starterKit { trailingNode: off, underline: off }
+    , dressedMark
+        { name: TypeName "note", attributes: [ AttributeName "says" ], wrapper: TagName "span", tag: TagName "mark", className: ClassName "note-text", inclusive: Exclusive, excludes: []
+        , dress: \_ -> Ref.read standing <#> \now -> { classes: ClassName ("note " <> now), attributes: [ AttributeName "data-standing" /\ now ] }
+        }
+    ]
+  noted = Content $ unsafeToForeign
+    { type: "doc", content: [ { type: "paragraph", content: [ { type: "text", marks: [ { type: "note", attrs: { says: "Wer?" } } ], text: "Hallo" } ] } ] }
+
+shownHtml :: Editor -> Effect String
+shownHtml = runEffectFn1 shownHtmlImpl
+
+foreign import shownHtmlImpl :: EffectFn1 Editor String
 
 spec :: Spec Unit
 spec = describe "An editor outside React" do

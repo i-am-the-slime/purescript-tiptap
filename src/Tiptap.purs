@@ -25,6 +25,7 @@ module Tiptap
   , selectionBox
   , bubbleMenu
   , destroy
+  , redressMarks
   , module Tiptap.Types
   ) where
 
@@ -167,3 +168,10 @@ destroy :: Editor -> Effect Unit
 destroy = runEffectFn1 destroyImpl
 
 foreign import destroyImpl :: EffectFn1 Editor Unit
+
+-- | Dresses every `dressedMark` of the type on screen again, once how the things they mark stand
+-- | has changed.
+redressMarks :: TypeName -> Editor -> Effect Unit
+redressMarks name editor = runEffectFn2 redressMarksImpl (un TypeName name) editor
+
+foreign import redressMarksImpl :: EffectFn2 String Editor Unit

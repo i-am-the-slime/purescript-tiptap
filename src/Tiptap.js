@@ -141,3 +141,7 @@ export const selectionBoxImpl = (editor) => {
 export const bubbleMenuImpl = BubbleMenu;
 
 export const destroyImpl = (editor) => editor.destroy();
+
+export const redressMarksImpl = (name, editor) => {
+  for (const wrapper of editor.extensionStorage[name]?.wrappers ?? []) wrapper.redress();
+};
